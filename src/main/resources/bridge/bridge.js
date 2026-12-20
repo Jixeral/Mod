@@ -1,4 +1,3 @@
-// Started automatically by the mod:  node bridge.js <tiktok_username>
 const net = require('net');
 let sock = null;
 function connectMod() {
@@ -12,17 +11,27 @@ const send = o => { if (sock && sock.writable) sock.write(JSON.stringify(o) + '\
 const user = process.argv[2];
 if (!user) { console.log('[bridge] failed: no username'); process.exit(1); }
 
-const { WebcastPushConnection } = require('tiktok-live-connector');
-const tiktok = new WebcastPushConnection(user);
+const lib = require('tiktok-live-connector');
+const Conn = lib.TikTokLiveConnection || lib.WebcastPushConnection;
+const tiktok = new Conn(user);
+
+let fails = 0;
+const short = e => { const m = String((e && e.message) || e); return m.length > 140 ? m.slice(0, 140) + '...' : m; };
 
 function start() {
   tiktok.connect()
-    .then(() => console.log('[bridge] connected to TikTok live'))
+    .then(() => { fails = 0; console.log('[bridge] connected to TikTok live'); })
     .catch(e => {
-      console.log('[bridge] failed: ' + (e.message || e) + ' (is @' + user + ' LIVE? retrying in 10s)');
+      fails++;
+      if (fails === 1 || fails % 6 === 0) console.log('[bridge] failed: ' + short(e) + ' (retrying)');
       setTimeout(start, 10000);
     });
 }
-tiktok.on('chat', d => send({ type: 'chat', user: d.nickname || d.uniqueId, text: d.comment }));
-tiktok.on('disconnected', () => { console.log('[bridge] failed: disconnected, retrying'); setTimeout(start, 5000); });
+
+tiktok.on('chat', d => send({
+  type: 'chat',
+  user: (d.user && (d.user.nickname || d.user.uniqueId)) || d.nickname || d.uniqueId,
+  text: d.comment
+}));
+tiktok.on('disconnected', () => setTimeout(start, 5000));
 start();
