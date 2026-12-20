@@ -25,6 +25,8 @@ public class TikTokLiveMod implements ModInitializer {
     static final Path DIR = FabricLoader.getInstance().getConfigDir().resolve("tiktoklive");
     static volatile MinecraftServer SERVER;
     static Process bridge;
+    static volatile int received = 0;   // chat messages received from the bridge
+    static volatile int links = 0;      // open bridge->mod connections
 
     @Override
     public void onInitialize() {
@@ -118,21 +120,34 @@ public class TikTokLiveMod implements ModInitializer {
     }
 
     private static void listen() {
-        try (ServerSocket ss = new ServerSocket(PORT, 10, InetAddress.getLoopbackAddress())) {
+        try (ServerSocket ss = new ServerSocket(PORT, 10, InetAddress.getByName("127.0.0.1"))) {
             while (true) {
                 Socket s = ss.accept();
                 Thread r = new Thread(() -> {
+                    links++;
                     try (BufferedReader br = new BufferedReader(new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8))) {
                         String line;
                         while ((line = br.readLine()) != null) {
-                            try { if (QUEUE.size() < 200) QUEUE.add(JsonParser.parseString(line).getAsJsonObject()); }
-                            catch (Exception ignored) {}
+                            try {
+                                JsonObject o = JsonParser.parseString(line).getAsJsonObject();
+                                received++;
+                                if (Config.get().debug) {
+                                    String u = o.has("user") ? o.get("user").getAsString() : "?";
+                                    String tx = o.has("text") ? o.get("text").getAsString() : "";
+                                    say("\u00a77[TikTok chat] " + u + ": " + tx);
+                                }
+                                if (QUEUE.size() < 200) QUEUE.add(o);
+                            } catch (Exception ignored) {}
                         }
                     } catch (Exception ignored) {}
+                    links--;
                 }, "tiktok-reader");
                 r.setDaemon(true);
                 r.start();
             }
-        } catch (Exception e) { e.printStackTrace(); }
+        } catch (Exception e) {
+            e.printStackTrace();
+            say("\u00a7c[TikTok] Couldn't open port " + PORT + " (is another Minecraft open?)");
+        }
     }
 }

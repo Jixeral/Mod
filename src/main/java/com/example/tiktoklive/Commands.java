@@ -1,5 +1,6 @@
 package com.example.tiktoklive;
 
+import com.google.gson.JsonObject;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
@@ -50,6 +51,17 @@ public final class Commands {
 
         root.then(toggle("mobs", (cfg, v) -> cfg.allowMobs = v));
         root.then(toggle("blocks", (cfg, v) -> cfg.allowBlocks = v));
+        root.then(toggle("debug", (cfg, v) -> cfg.debug = v));
+        root.then(literal("test").then(argument("text", StringArgumentType.greedyString()).executes(c -> {
+            JsonObject o = new JsonObject();
+            o.addProperty("type", "chat");
+            o.addProperty("id", "testviewer");
+            o.addProperty("user", "TestViewer");
+            o.addProperty("text", StringArgumentType.getString(c, "text"));
+            TikTokLiveMod.QUEUE.add(o);
+            reply(c, "[TikTok] Sent fake chat message: " + StringArgumentType.getString(c, "text"));
+            return 1;
+        })));
         root.then(toggle("hostile", (cfg, v) -> cfg.allowHostile = v));
 
         root.then(literal("set")
@@ -104,6 +116,7 @@ public final class Commands {
             reply(c, "Cooldown: " + cfg.cooldownSeconds + "s | Per message: " + cfg.maxPerMessage
                 + " | Max alive: " + cfg.maxChatMobsAlive + " | Rate limit: " + cfg.maxEventsPerMinute + "/min | Layers: " + cfg.chunkLayers);
             reply(c, "Sign key set: " + !cfg.signApiKey.isEmpty());
+            reply(c, "Bridge linked to mod: " + (TikTokLiveMod.links > 0) + " | Real chat messages received: " + TikTokLiveMod.received);
             return 1;
         }));
 

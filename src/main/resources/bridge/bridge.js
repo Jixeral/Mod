@@ -3,6 +3,7 @@ const net = require('net');
 let sock = null;
 function connectMod() {
   sock = net.connect(8765, '127.0.0.1');
+  sock.on('connect', () => console.log('[bridge] linked to mod'));
   sock.on('error', () => {});
   sock.on('close', () => { sock = null; setTimeout(connectMod, 2000); });
 }
@@ -43,6 +44,7 @@ function start() {
 
 tiktok.on('chat', d => {
   const u = d.user || d;
+  console.log('[bridge] chat from ' + (u.uniqueId || '?') + ': ' + d.comment);
   send({ type: 'chat', id: u.uniqueId, user: u.nickname || u.uniqueId, text: d.comment });
 });
 tiktok.on('error', e => console.log('[bridge] failed: ' + short(e)));

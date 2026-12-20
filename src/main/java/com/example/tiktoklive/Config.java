@@ -13,6 +13,7 @@ public class Config {
     public boolean enabled = true;
     public boolean allowMobs = true;
     public boolean allowBlocks = true;
+    public boolean debug = false;            // echo every incoming TikTok chat message in game chat
     public boolean allowHostile = true;      // false = chat can't spawn monsters
     public int cooldownSeconds = 3;          // per viewer
     public int maxPerMessage = 3;            // "zombie x3"
