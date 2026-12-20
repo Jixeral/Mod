@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "tiktoklivechat",
+  "version": "${version}",
+  "name": "TikTok Live Chat Control",
+  "description": "Your TikTok Live chat spawns mobs and changes your chunk to any block they type.",
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": { "main": ["com.example.tiktoklive.TikTokLiveMod"] },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~1.21.1",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
