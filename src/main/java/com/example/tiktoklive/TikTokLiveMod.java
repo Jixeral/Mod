@@ -100,6 +100,7 @@ public class TikTokLiveMod implements ModInitializer {
                         System.out.println(l);
                         if (l.contains("connected to TikTok")) say("\u00a7a[TikTok] Connected! Chat now controls your world.");
                         else if (l.contains("failed")) say("\u00a7c[TikTok] " + l.replace("[bridge] ", ""));
+                        else if (l.contains("[bridge] info") && Config.get().debug) say("\u00a77[TikTok] " + l.replace("[bridge] info: ", ""));
                     }
                 }
                 synchronized (TikTokLiveMod.class) {

@@ -42,11 +42,26 @@ function start() {
     });
 }
 
-tiktok.on('chat', d => {
+// --- diagnostics: count every event TikTok sends us ---
+const counts = {};
+const origEmit = tiktok.emit.bind(tiktok);
+tiktok.emit = function (name, ...args) {
+  const k = String(name);
+  counts[k] = (counts[k] || 0) + 1;
+  return origEmit(name, ...args);
+};
+setInterval(() => console.log('[bridge] info: events seen ' + JSON.stringify(counts)), 15000);
+
+// --- chat (listen on the library's constant AND the plain name, in case they differ) ---
+const onChat = d => {
   const u = d.user || d;
-  console.log('[bridge] chat from ' + (u.uniqueId || '?') + ': ' + d.comment);
-  send({ type: 'chat', id: u.uniqueId, user: u.nickname || u.uniqueId, text: d.comment });
-});
+  const text = d.comment || d.content || '';
+  console.log('[bridge] chat from ' + (u.uniqueId || '?') + ': ' + text);
+  send({ type: 'chat', id: u.uniqueId, user: u.nickname || u.uniqueId, text });
+};
+const chatNames = [lib.WebcastEvent && lib.WebcastEvent.CHAT, 'chat'].filter((v, i, a) => v && a.indexOf(v) === i);
+chatNames.forEach(n => tiktok.on(n, onChat));
+console.log('[bridge] info: listening for chat events named ' + JSON.stringify(chatNames));
 tiktok.on('error', e => console.log('[bridge] failed: ' + short(e)));
 tiktok.on('disconnected', () => setTimeout(start, 5000));
 start();
