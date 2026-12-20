@@ -1,12 +1,12 @@
-GET THE JAR (no coding, ~5 min, one time)
- 1. Make a free GitHub account, create a new repository, click "uploading an existing file"
-    and drag in EVERYTHING from this folder (including the hidden .github folder), then Commit.
- 2. Open the repo's "Actions" tab -> the "build" run -> download "tiktok-live-chat-jar" at the bottom.
-    Unzip it: that's your mod jar.
+v1.1.0 - upload the "src" folder + gradle.properties to GitHub (overwrite), wait for the green build, replace the jar,
+delete %appdata%\.minecraft\config\tiktoklive, fully restart Minecraft.
 
-PLAY
- 1. Install Node.js (LTS) from nodejs.org (one time).
- 2. Put the jar + Fabric API in your mods folder (Minecraft 1.21.1, Fabric).
- 3. Join a world, go LIVE on TikTok, and type:   /tiktok connect yourtiktokname
-    (it remembers your name and reconnects automatically next time)
- 4. /tiktok disconnect to stop.
+COMMANDS (all start with /tiktok)
+ connect <name> | disconnect | key <euler key> | status | pause | resume | reload
+ mobs <true/false> | blocks <true/false> | hostile <true/false>
+ blacklist mob add|remove <name>      blacklist block add|remove <name>      blacklist list
+ ban <tiktok handle> | unban <handle>
+ set cooldown|permessage|maxalive|ratelimit|layers <number>
+ undo   (restores the last chunk change, up to 5)      clear   (removes all chat-spawned mobs)
+Chat tricks: "zombie x3", "3 zombie", "creepers" (max set by permessage).
+Config file: config/tiktoklive/config.json

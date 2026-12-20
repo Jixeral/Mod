@@ -1,3 +1,4 @@
+// Started automatically by the mod:  node bridge.js <tiktok_username>
 const net = require('net');
 let sock = null;
 function connectMod() {
@@ -11,13 +12,21 @@ const send = o => { if (sock && sock.writable) sock.write(JSON.stringify(o) + '\
 const user = process.argv[2];
 if (!user) { console.log('[bridge] failed: no username'); process.exit(1); }
 
+const short = e => {
+  let m = String((e && e.message) || e);
+  m = m.length > 140 ? m.slice(0, 140) + '...' : m;
+  if (/40[13]|429/.test(m)) m += ' | Get a free key at eulerstream.com, then type /tiktok key YOURKEY';
+  return m;
+};
+process.on('uncaughtException', e => console.log('[bridge] failed: ' + short(e)));
+process.on('unhandledRejection', e => console.log('[bridge] failed: ' + short(e)));
+
 const lib = require('tiktok-live-connector');
 const Conn = lib.TikTokLiveConnection || lib.WebcastPushConnection;
-const tiktok = new Conn(user);
+const key = process.env.TIKTOK_SIGN_KEY;
+const tiktok = new Conn(user, key ? { signApiKey: key } : {});
 
 let fails = 0;
-const short = e => { const m = String((e && e.message) || e); return m.length > 140 ? m.slice(0, 140) + '...' : m; };
-
 function start() {
   tiktok.connect()
     .then(() => { fails = 0; console.log('[bridge] connected to TikTok live'); })
@@ -28,10 +37,10 @@ function start() {
     });
 }
 
-tiktok.on('chat', d => send({
-  type: 'chat',
-  user: (d.user && (d.user.nickname || d.user.uniqueId)) || d.nickname || d.uniqueId,
-  text: d.comment
-}));
+tiktok.on('chat', d => {
+  const u = d.user || d;
+  send({ type: 'chat', id: u.uniqueId, user: u.nickname || u.uniqueId, text: d.comment });
+});
+tiktok.on('error', e => console.log('[bridge] failed: ' + short(e)));
 tiktok.on('disconnected', () => setTimeout(start, 5000));
 start();

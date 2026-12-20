@@ -2,14 +2,12 @@ package com.example.tiktoklive;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.command.CommandManager;
 import net.minecraft.text.Text;
 
 import java.io.*;
@@ -30,6 +28,8 @@ public class TikTokLiveMod implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        Config.load();
+
         Thread t = new Thread(TikTokLiveMod::listen, "tiktok-listener");
         t.setDaemon(true);
         t.start();
@@ -42,23 +42,12 @@ public class TikTokLiveMod implements ModInitializer {
             }
         });
 
-        CommandRegistrationCallback.EVENT.register((d, reg, env) -> d.register(
-            CommandManager.literal("tiktok")
-                .requires(s -> s.hasPermissionLevel(2) || s.getServer().isSingleplayer())
-                .then(CommandManager.literal("connect")
-                    .then(CommandManager.argument("username", StringArgumentType.word()).executes(ctx -> {
-                        connect(StringArgumentType.getString(ctx, "username").replace("@", ""));
-                        return 1;
-                    })))
-                .then(CommandManager.literal("disconnect").executes(ctx -> {
-                    disconnect();
-                    say("\u00a7e[TikTok] Disconnected.");
-                    return 1;
-                }))));
+        CommandRegistrationCallback.EVENT.register((d, reg, env) -> Commands.register(d));
 
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
             SERVER = server;
-            try { // reconnect automatically to the last used account
+            Config.load();
+            try {
                 Path f = DIR.resolve("username.txt");
                 if (Files.exists(f)) connect(Files.readString(f).trim());
             } catch (IOException ignored) {}
@@ -71,8 +60,10 @@ public class TikTokLiveMod implements ModInitializer {
         if (s != null) s.execute(() -> s.getPlayerManager().broadcast(Text.literal(msg), false));
     }
 
+    static synchronized boolean isConnected() { return bridge != null && bridge.isAlive(); }
+
     static synchronized void disconnect() {
-        if (bridge != null) { bridge.destroy(); bridge = null; }
+        if (bridge != null) { Process p = bridge; bridge = null; p.destroy(); }
     }
 
     static void connect(String user) {
@@ -94,9 +85,13 @@ public class TikTokLiveMod implements ModInitializer {
                     if (npm.waitFor() != 0) { say("\u00a7c[TikTok] npm install failed. Check your internet connection."); return; }
                 }
 
-                Process p = new ProcessBuilder("node", "bridge.js", user)
-                    .directory(DIR.toFile()).redirectErrorStream(true).start();
+                ProcessBuilder pb = new ProcessBuilder("node", "bridge.js", user)
+                    .directory(DIR.toFile()).redirectErrorStream(true);
+                String key = Config.get().signApiKey;
+                if (key != null && !key.isEmpty()) pb.environment().put("TIKTOK_SIGN_KEY", key);
+                Process p = pb.start();
                 synchronized (TikTokLiveMod.class) { bridge = p; }
+
                 try (BufferedReader br = new BufferedReader(new InputStreamReader(p.getInputStream()))) {
                     String l;
                     while ((l = br.readLine()) != null) {
@@ -104,6 +99,9 @@ public class TikTokLiveMod implements ModInitializer {
                         if (l.contains("connected to TikTok")) say("\u00a7a[TikTok] Connected! Chat now controls your world.");
                         else if (l.contains("failed")) say("\u00a7c[TikTok] " + l.replace("[bridge] ", ""));
                     }
+                }
+                synchronized (TikTokLiveMod.class) {
+                    if (bridge == p) { bridge = null; say("\u00a7c[TikTok] Connection stopped unexpectedly."); }
                 }
             } catch (IOException e) {
                 say("\u00a7c[TikTok] Couldn't start Node.js. Install it from https://nodejs.org then restart Minecraft.");
