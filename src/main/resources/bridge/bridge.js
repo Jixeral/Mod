@@ -13,7 +13,9 @@ const user = process.argv[2];
 if (!user) { console.log('[bridge] failed: no username'); process.exit(1); }
 
 const short = e => {
-  let m = String((e && e.message) || e);
+  let m;
+  try { m = (e && (e.message || e.msg)) || (typeof e === 'string' ? e : JSON.stringify(e)); } catch (_) { m = String(e); }
+  m = String(m);
   m = m.length > 140 ? m.slice(0, 140) + '...' : m;
   if (/40[13]|429/.test(m)) m += ' | Get a free key at eulerstream.com, then type /tiktok key YOURKEY';
   return m;
@@ -24,7 +26,9 @@ process.on('unhandledRejection', e => console.log('[bridge] failed: ' + short(e)
 const lib = require('tiktok-live-connector');
 const Conn = lib.TikTokLiveConnection || lib.WebcastPushConnection;
 const key = process.env.TIKTOK_SIGN_KEY;
+if (key && lib.SignConfig) lib.SignConfig.apiKey = key;
 const tiktok = new Conn(user, key ? { signApiKey: key } : {});
+console.log('[bridge] library: ' + (lib.TikTokLiveConnection ? 'v2' : 'v1 (OUTDATED)'));
 
 let fails = 0;
 function start() {

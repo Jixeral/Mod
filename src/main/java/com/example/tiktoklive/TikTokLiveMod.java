@@ -77,13 +77,13 @@ public class TikTokLiveMod implements ModInitializer {
                 Files.writeString(DIR.resolve("username.txt"), user);
                 boolean win = System.getProperty("os.name").toLowerCase().contains("win");
 
-                if (!Files.exists(DIR.resolve("node_modules"))) {
-                    say("\u00a7e[TikTok] First-time setup (installing TikTok library, ~30s)...");
-                    Process npm = new ProcessBuilder(win ? "npm.cmd" : "npm", "install", "--no-audit", "--no-fund")
-                        .directory(DIR.toFile()).redirectErrorStream(true).start();
-                    npm.getInputStream().transferTo(OutputStream.nullOutputStream());
-                    if (npm.waitFor() != 0) { say("\u00a7c[TikTok] npm install failed. Check your internet connection."); return; }
-                }
+                // Always run npm install: instant if up to date, and it upgrades an outdated library
+                boolean first = !Files.exists(DIR.resolve("node_modules"));
+                if (first) say("\u00a7e[TikTok] First-time setup (installing TikTok library, ~30s)...");
+                Process npm = new ProcessBuilder(win ? "npm.cmd" : "npm", "install", "--no-audit", "--no-fund")
+                    .directory(DIR.toFile()).redirectErrorStream(true).start();
+                npm.getInputStream().transferTo(OutputStream.nullOutputStream());
+                if (npm.waitFor() != 0) { say("\u00a7c[TikTok] npm install failed. Check your internet connection."); return; }
 
                 ProcessBuilder pb = new ProcessBuilder("node", "bridge.js", user)
                     .directory(DIR.toFile()).redirectErrorStream(true);

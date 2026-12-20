@@ -33,7 +33,7 @@ public final class Commands {
             .requires(s -> s.hasPermissionLevel(2) || s.getServer().isSingleplayer());
 
         root.then(literal("connect").then(argument("username", StringArgumentType.word()).executes(c -> {
-            TikTokLiveMod.connect(StringArgumentType.getString(c, "username").replace("@", ""));
+            TikTokLiveMod.connect(StringArgumentType.getString(c, "username").replace("@", "").toLowerCase(Locale.ROOT));
             return 1;
         })));
         root.then(literal("disconnect").executes(c -> { TikTokLiveMod.disconnect(); reply(c, "[TikTok] Disconnected."); return 1; }));
