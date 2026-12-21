@@ -42,6 +42,7 @@ public class TikTokLiveMod implements ModInitializer {
                 if (e == null) break;
                 try { Handler.handle(server, e); } catch (Exception ex) { ex.printStackTrace(); }
             }
+            Handler.tick(server);
         });
 
         CommandRegistrationCallback.EVENT.register((d, reg, env) -> Commands.register(d));

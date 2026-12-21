@@ -3,14 +3,21 @@
   "id": "tiktoklivechat",
   "version": "${version}",
   "name": "TikTok Live Chat Control",
-  "description": "Your TikTok Live chat spawns mobs and changes your chunk to any block they type.",
+  "description": "Your TikTok Live chat spawns mobs, changes your chunk, throws potions and triggers chaos.",
   "license": "MIT",
   "environment": "*",
-  "entrypoints": { "main": ["com.example.tiktoklive.TikTokLiveMod"] },
+  "entrypoints": {
+    "main": ["com.example.tiktoklive.TikTokLiveMod"],
+    "modmenu": ["com.example.tiktoklive.ModMenuIntegration"]
+  },
   "depends": {
     "fabricloader": ">=0.16.0",
     "minecraft": "~1.21.1",
     "java": ">=21",
     "fabric-api": "*"
+  },
+  "recommends": {
+    "modmenu": "*",
+    "cloth-config": "*"
   }
 }

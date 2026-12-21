@@ -6,47 +6,98 @@ import com.google.gson.GsonBuilder;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.TreeSet;
 
-/** Saved to config/tiktoklive/config.json. Edit with commands or by hand (then /tiktok reload). */
+/** Saved to config/tiktoklive/config.json. Edit via Mod Menu, /tiktok commands, or by hand (then /tiktok reload). */
 public class Config {
+    // ---- switches ----
     public boolean enabled = true;
     public boolean allowMobs = true;
     public boolean allowBlocks = true;
-    public boolean debug = false;            // echo every incoming TikTok chat message in game chat
-    public boolean allowHostile = true;      // false = chat can't spawn monsters
-    public int cooldownSeconds = 3;          // per viewer
-    public int maxPerMessage = 3;            // "zombie x3"
-    public int maxChatMobsAlive = 40;        // total chat-spawned mobs allowed at once
-    public int maxEventsPerMinute = 30;      // global spam limit
-    public int chunkLayers = 3;              // how deep the block change goes
+    public boolean allowHostile = true;
+    public boolean allowCommands = true;     // viewer !commands
+    public boolean allowSplash = true;       // "splash poison"
+    public boolean allowGive = true;         // "!give diamond"
+    public boolean debug = false;
+
+    // ---- chunk changes ----
+    public boolean fullChunk = true;          // true: whole chunk top to bottom, false: only top layers
+    public int chunkLayers = 3;               // used when fullChunk = false
+    public int chunkProtectRadius = 3;        // blocks around you that never change (so you don't get buried)
+    public boolean protectBlockEntities = true; // keep chests, furnaces, spawners, signs, beds, etc.
+
+    // ---- limits ----
+    public int cooldownSeconds = 3;           // per viewer (mobs/blocks/potions)
+    public int commandCooldownSeconds = 10;   // per viewer (!commands)
+    public int maxMobsPerMessage = 10;        // "zombie x10"
+    public int maxObjectsPerMessage = 400;    // "400 tnt"
+    public int maxChatMobsAlive = 60;
+    public int maxTntAlive = 500;
+    public int maxEventsPerMinute = 30;       // spam limit for all of chat
+    public int effectSeconds = 20;
+    public int maxEffectLevel = 5;
+
     public String signApiKey = "";
-    public TreeSet<String> blockedMobs = new TreeSet<>(java.util.List.of("ender_dragon", "wither", "warden"));
+
+    // ---- lists (names without "minecraft:") ----
+    public boolean mobWhitelistMode = false;   // true = ONLY allowedMobs work
+    public boolean blockWhitelistMode = false; // true = ONLY allowedBlocks work
+    public TreeSet<String> blockedMobs = new TreeSet<>(List.of("ender_dragon", "wither", "warden"));
+    public TreeSet<String> allowedMobs = new TreeSet<>();
     public TreeSet<String> blockedBlocks = new TreeSet<>();
+    public TreeSet<String> allowedBlocks = new TreeSet<>();
+    public TreeSet<String> protectedBlocks = new TreeSet<>(List.of(
+        "end_portal_frame", "end_portal", "end_gateway", "nether_portal", "bedrock", "reinforced_deepslate",
+        "spawner", "trial_spawner", "vault", "command_block", "chain_command_block", "repeating_command_block",
+        "structure_block", "jigsaw", "barrier", "light"));
+    public TreeSet<String> blockedItems = new TreeSet<>(List.of(
+        "command_block", "chain_command_block", "repeating_command_block", "command_block_minecart",
+        "structure_block", "structure_void", "jigsaw", "barrier", "light", "debug_stick", "bedrock",
+        "spawner", "trial_spawner", "vault", "knowledge_book", "end_portal_frame", "reinforced_deepslate"));
+    public TreeSet<String> blockedEffects = new TreeSet<>();
+    public TreeSet<String> disabledCommands = new TreeSet<>(List.of("kill"));
     public TreeSet<String> bannedUsers = new TreeSet<>();
+    // "trigger=command1;command2"  -> viewers type !trigger. Commands run at your position as you.
+    public ArrayList<String> customCommands = new ArrayList<>(List.of(
+        "pigrain=summon minecraft:pig ~ ~12 ~;summon minecraft:pig ~2 ~12 ~;summon minecraft:pig ~-2 ~12 ~"));
+
+    // ---- helpers ----
+    public boolean mobAllowed(String path) { return mobWhitelistMode ? allowedMobs.contains(path) : !blockedMobs.contains(path); }
+    public boolean blockAllowed(String path) { return blockWhitelistMode ? allowedBlocks.contains(path) : !blockedBlocks.contains(path); }
+
+    private void fix() {
+        if (blockedMobs == null) blockedMobs = new TreeSet<>();
+        if (allowedMobs == null) allowedMobs = new TreeSet<>();
+        if (blockedBlocks == null) blockedBlocks = new TreeSet<>();
+        if (allowedBlocks == null) allowedBlocks = new TreeSet<>();
+        if (protectedBlocks == null) protectedBlocks = new TreeSet<>();
+        if (blockedItems == null) blockedItems = new TreeSet<>();
+        if (blockedEffects == null) blockedEffects = new TreeSet<>();
+        if (disabledCommands == null) disabledCommands = new TreeSet<>();
+        if (bannedUsers == null) bannedUsers = new TreeSet<>();
+        if (customCommands == null) customCommands = new ArrayList<>();
+        if (signApiKey == null) signApiKey = "";
+    }
 
     private static Config INSTANCE = new Config();
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
-    static Config get() { return INSTANCE; }
+    public static Config get() { return INSTANCE; }
     private static Path file() { return TikTokLiveMod.DIR.resolve("config.json"); }
 
-    static synchronized void load() {
+    public static synchronized void load() {
         try {
             if (Files.exists(file())) {
                 Config c = GSON.fromJson(Files.readString(file()), Config.class);
-                if (c != null) {
-                    if (c.blockedMobs == null) c.blockedMobs = new TreeSet<>();
-                    if (c.blockedBlocks == null) c.blockedBlocks = new TreeSet<>();
-                    if (c.bannedUsers == null) c.bannedUsers = new TreeSet<>();
-                    if (c.signApiKey == null) c.signApiKey = "";
-                    INSTANCE = c;
-                }
+                if (c != null) { c.fix(); INSTANCE = c; }
+                save(); // rewrite so new options appear in the file
             } else save();
         } catch (Exception e) { e.printStackTrace(); }
     }
 
-    static synchronized void save() {
+    public static synchronized void save() {
         try {
             Files.createDirectories(TikTokLiveMod.DIR);
             Files.writeString(file(), GSON.toJson(INSTANCE));
