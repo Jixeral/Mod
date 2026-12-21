@@ -85,6 +85,15 @@ public final class ConfigScreen {
                 c.customCommands = out;
             }).build());
 
+        // ---------------- Slash commands ----------------
+        ConfigCategory sl = b.getOrCreateCategory(Text.literal("Slash Commands"));
+        sl.addEntry(bool(e, "Viewers can type /commands (e.g. /give @s diamond)", c.allowRawCommands, true, v -> c.allowRawCommands = v));
+        sl.addEntry(num(e, "Permission level they run at (2 = normal, 4 = EVERYTHING)", c.rawCommandLevel, 2, 1, 4, v -> c.rawCommandLevel = v));
+        sl.addEntry(num(e, "Cooldown per viewer (sec)", c.rawCommandCooldownSeconds, 5, 0, 600, v -> c.rawCommandCooldownSeconds = v));
+        sl.addEntry(list(e, "Blocked /commands (blacklist)", c.blockedCommands, v -> c.blockedCommands = v));
+        sl.addEntry(bool(e, "WHITELIST mode (only commands in the allowed list work)", c.commandWhitelistMode, false, v -> c.commandWhitelistMode = v));
+        sl.addEntry(list(e, "Allowed /commands (whitelist)", c.allowedCommands, v -> c.allowedCommands = v));
+
         // ---------------- Viewers ----------------
         ConfigCategory vw = b.getOrCreateCategory(Text.literal("Viewers"));
         vw.addEntry(list(e, "Banned viewers (TikTok @handles, lowercase)", c.bannedUsers, v -> c.bannedUsers = v));

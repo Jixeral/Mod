@@ -102,10 +102,15 @@ public final class Handler {
         if (id.isEmpty()) id = nick.toLowerCase(Locale.ROOT);
         if (id.isEmpty() || c.bannedUsers.contains(id)) return;
 
-        String raw = str(e, "text").toLowerCase(Locale.ROOT).trim();
-        if (raw.isEmpty() || raw.length() > 80) return;
+        String orig = str(e, "text").trim();
+        String raw = orig.toLowerCase(Locale.ROOT);
+        if (raw.isEmpty() || raw.length() > 200) return;
         init();
 
+        if (raw.startsWith("/")) {
+            if (c.allowRawCommands) rawCommand(server, p, id, nick, orig.substring(1).trim());
+            return;
+        }
         if (raw.startsWith("!")) {
             if (c.allowCommands) command(server, p, id, nick, raw.substring(1).trim());
             return;
@@ -281,6 +286,59 @@ public final class Handler {
     private static void run(MinecraftServer s, ServerPlayerEntity p, String cmd) {
         ServerCommandSource src = p.getCommandSource().withLevel(4).withSilent();
         s.getCommandManager().executeWithPrefix(src, cmd);
+    }
+
+    // ------------------------------------------------------------------ viewer slash commands
+    /** lowercase, drop leading "/", drop "minecraft:" prefix and anything after { or [ */
+    private static String clean(String t) {
+        t = t.toLowerCase(Locale.ROOT);
+        if (t.startsWith("/")) t = t.substring(1);
+        for (int i = 0; i < t.length(); i++) {
+            char ch = t.charAt(i);
+            if (ch == '{' || ch == '[') { t = t.substring(0, i); break; }
+        }
+        int colon = t.indexOf(':');
+        if (colon >= 0) t = t.substring(colon + 1);
+        return t;
+    }
+
+    /** Returns null if the command is allowed, otherwise the reason it was refused. */
+    private static String checkRaw(Config c, String cmd) {
+        String[] tokens = cmd.split("\\s+");
+        String first = clean(tokens[0]);
+        if (first.isEmpty()) return "empty";
+        if (c.commandWhitelistMode && !c.allowedCommands.contains(first)) return "not in the command whitelist";
+        for (String t : tokens) {            // every word is checked, so "execute ... run stop" is caught too
+            String n = clean(t);
+            if (n.isEmpty()) continue;
+            if (n.equals("tiktok")) return "protected";
+            if (c.blockedCommands.contains(n)) return "blocked command '" + n + "'";
+            if (c.blockedMobs.contains(n) || c.blockedBlocks.contains(n) || c.blockedItems.contains(n)
+                || c.blockedEffects.contains(n)) return "blocked name '" + n + "'";
+        }
+        return null;
+    }
+
+    /** A viewer typed /something. Runs as the streamer (at the configured permission level). */
+    private static void rawCommand(MinecraftServer s, ServerPlayerEntity p, String id, String nick, String cmd) {
+        Config c = Config.get();
+        if (cmd.isEmpty()) return;
+        // phone keyboards capitalise things: lowercase it all unless the command carries quoted text
+        int sp = cmd.indexOf(' ');
+        String head = (sp < 0 ? cmd : cmd.substring(0, sp)).toLowerCase(Locale.ROOT);
+        String tail = sp < 0 ? "" : cmd.substring(sp);
+        if (!(tail.contains("\"") || tail.contains("'"))) tail = tail.toLowerCase(Locale.ROOT);
+        cmd = head + tail;
+
+        String why = checkRaw(c, cmd);
+        if (why != null) {
+            if (c.debug) p.sendMessage(Text.literal("[TikTok] refused /" + cmd + " (" + why + ")").formatted(Formatting.GRAY), false);
+            return;
+        }
+        if (!ready(c, "raw:" + id, c.rawCommandCooldownSeconds)) return;
+        ServerCommandSource src = p.getCommandSource().withLevel(Math.max(1, Math.min(4, c.rawCommandLevel))).withSilent();
+        s.getCommandManager().executeWithPrefix(src, cmd);
+        announce(s, p, nick, "ran /" + (cmd.length() > 60 ? cmd.substring(0, 60) + "..." : cmd));
     }
 
     // ------------------------------------------------------------------ chunk changes

@@ -53,6 +53,8 @@ public final class Commands {
         root.then(toggle("hostile", (cfg, v) -> cfg.allowHostile = v));
         root.then(toggle("commands", (cfg, v) -> cfg.allowCommands = v));
         root.then(toggle("splash", (cfg, v) -> cfg.allowSplash = v));
+        root.then(toggle("slash", (cfg, v) -> cfg.allowRawCommands = v));
+        root.then(toggle("slashwhitelist", (cfg, v) -> cfg.commandWhitelistMode = v));
         root.then(toggle("give", (cfg, v) -> cfg.allowGive = v));
         root.then(toggle("fullchunk", (cfg, v) -> cfg.fullChunk = v));
         root.then(toggle("protectcontainers", (cfg, v) -> cfg.protectBlockEntities = v));
@@ -72,7 +74,9 @@ public final class Commands {
             .then(setInt("layers", 1, 10, (cfg, v) -> cfg.chunkLayers = v))
             .then(setInt("protectradius", 0, 10, (cfg, v) -> cfg.chunkProtectRadius = v))
             .then(setInt("effectseconds", 1, 300, (cfg, v) -> cfg.effectSeconds = v))
-            .then(setInt("effectlevel", 1, 10, (cfg, v) -> cfg.maxEffectLevel = v)));
+            .then(setInt("effectlevel", 1, 10, (cfg, v) -> cfg.maxEffectLevel = v))
+            .then(setInt("slashlevel", 1, 4, (cfg, v) -> cfg.rawCommandLevel = v))
+            .then(setInt("slashcooldown", 0, 600, (cfg, v) -> cfg.rawCommandCooldownSeconds = v)));
 
         // blacklist / whitelist
         LiteralArgumentBuilder<ServerCommandSource> bl = literal("blacklist");
@@ -81,6 +85,7 @@ public final class Commands {
         addKind(bl, "item", () -> Config.get().blockedItems);
         addKind(bl, "effect", () -> Config.get().blockedEffects);
         addKind(bl, "command", () -> Config.get().disabledCommands);   // disables a !command
+        addKind(bl, "slash", () -> Config.get().blockedCommands);       // blocks a /command viewers could type
         addKind(bl, "protected", () -> Config.get().protectedBlocks);  // blocks the chunk change never replaces
         bl.then(literal("list").executes(c -> {
             Config cfg = Config.get();
@@ -89,6 +94,7 @@ public final class Commands {
             reply(c, "Blocked items: " + cfg.blockedItems);
             reply(c, "Blocked effects: " + cfg.blockedEffects);
             reply(c, "Disabled !commands: " + cfg.disabledCommands);
+            reply(c, "Blocked /commands: " + cfg.blockedCommands);
             reply(c, "Protected from chunk change: " + cfg.protectedBlocks);
             reply(c, "Allowed mobs (whitelist): " + cfg.allowedMobs + " | Allowed blocks: " + cfg.allowedBlocks);
             reply(c, "Banned viewers: " + cfg.bannedUsers);
@@ -99,6 +105,7 @@ public final class Commands {
         LiteralArgumentBuilder<ServerCommandSource> wl = literal("whitelist");
         addKind(wl, "mob", () -> Config.get().allowedMobs);
         addKind(wl, "block", () -> Config.get().allowedBlocks);
+        addKind(wl, "slash", () -> Config.get().allowedCommands);
         root.then(wl);
 
         root.then(literal("ban").then(argument("user", StringArgumentType.word()).executes(c -> {
@@ -142,7 +149,7 @@ public final class Commands {
             Config cfg = Config.get();
             reply(c, "Connected: " + TikTokLiveMod.isConnected() + " | Active: " + cfg.enabled + " | Mobs: " + cfg.allowMobs
                 + " | Blocks: " + cfg.allowBlocks + " | Hostile: " + cfg.allowHostile + " | !commands: " + cfg.allowCommands
-                + " | Splash: " + cfg.allowSplash);
+                + " | Splash: " + cfg.allowSplash + " | /commands: " + cfg.allowRawCommands + " (level " + cfg.rawCommandLevel + ")");
             reply(c, "Chunk: " + (cfg.fullChunk ? "WHOLE chunk" : cfg.chunkLayers + " layers") + " | Cooldown: " + cfg.cooldownSeconds
                 + "s / !cmd " + cfg.commandCooldownSeconds + "s | Max mobs/msg: " + cfg.maxMobsPerMessage
                 + " | Max objects/msg: " + cfg.maxObjectsPerMessage + " | Rate limit: " + cfg.maxEventsPerMinute + "/min");

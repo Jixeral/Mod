@@ -10,3 +10,7 @@ VIEWER CHAT
   !hurt !fire !lava !launch !tp !bomb !anvil !cobweb !cage !steal !blind !dizzy !freeze !hiss !boo
   !give <item> [n]   !help        (!kill is disabled by default)
 STREAMER: /tiktok commands | status | undo | clear | pause | resume | test <text>
+
+v1.2.1: viewers can type real /commands (e.g. /give @s diamond 5, /summon creeper, /effect give @s speed 30 3).
+They run as YOU at permission level 2. Dangerous ones are blocked by default (stop, op, ban, function, reload, say, tellraw, title...).
+Edit in Mod Menu -> Slash Commands, or: /tiktok blacklist slash add <cmd> | /tiktok whitelist slash add <cmd> | /tiktok slash false

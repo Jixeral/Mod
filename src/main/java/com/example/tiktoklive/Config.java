@@ -20,6 +20,10 @@ public class Config {
     public boolean allowCommands = true;     // viewer !commands
     public boolean allowSplash = true;       // "splash poison"
     public boolean allowGive = true;         // "!give diamond"
+    public boolean allowRawCommands = true;  // viewers can type /give, /summon, ... in chat
+    public int rawCommandLevel = 2;          // permission level they run at (2 = normal cheats, 4 = everything)
+    public int rawCommandCooldownSeconds = 5;
+    public boolean commandWhitelistMode = false; // true = ONLY allowedCommands can be used
     public boolean debug = false;
 
     // ---- chunk changes ----
@@ -56,6 +60,12 @@ public class Config {
         "command_block", "chain_command_block", "repeating_command_block", "command_block_minecart",
         "structure_block", "structure_void", "jigsaw", "barrier", "light", "debug_stick", "bedrock",
         "spawner", "trial_spawner", "vault", "knowledge_book", "end_portal_frame", "reinforced_deepslate"));
+    public TreeSet<String> blockedCommands = new TreeSet<>(List.of(
+        "stop", "op", "deop", "ban", "ban-ip", "banlist", "pardon", "pardon-ip", "whitelist", "publish", "save-all",
+        "save-off", "save-on", "setidletimeout", "kick", "transfer", "perf", "jfr", "debug", "reload", "datapack",
+        "function", "say", "tellraw", "title", "msg", "tell", "w", "me", "teammsg", "tm"));
+    public TreeSet<String> allowedCommands = new TreeSet<>(List.of(
+        "give", "summon", "effect", "time", "weather", "tp", "teleport", "xp", "playsound", "particle", "setblock", "fill"));
     public TreeSet<String> blockedEffects = new TreeSet<>();
     public TreeSet<String> disabledCommands = new TreeSet<>(List.of("kill"));
     public TreeSet<String> bannedUsers = new TreeSet<>();
@@ -74,6 +84,8 @@ public class Config {
         if (allowedBlocks == null) allowedBlocks = new TreeSet<>();
         if (protectedBlocks == null) protectedBlocks = new TreeSet<>();
         if (blockedItems == null) blockedItems = new TreeSet<>();
+        if (blockedCommands == null) blockedCommands = new TreeSet<>();
+        if (allowedCommands == null) allowedCommands = new TreeSet<>();
         if (blockedEffects == null) blockedEffects = new TreeSet<>();
         if (disabledCommands == null) disabledCommands = new TreeSet<>();
         if (bannedUsers == null) bannedUsers = new TreeSet<>();
