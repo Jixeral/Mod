@@ -45,6 +45,26 @@ public class Config {
 
     public String signApiKey = "";
 
+    // ---- auto-correct ----
+    public int typoTolerance = 2;               // 0 = off, 1 = strict, 2 = normal, 3 = loose
+    public boolean autoCorrectSlash = true;     // fix typos inside /commands (uses Minecraft's own suggestions)
+
+    // ---- more limits ----
+    public int spawnsPerTick = 30;              // how fast queued spawns come out (raise for huge counts)
+    public int maxGiveCount = 64;               // "give diamond 500"
+    public ArrayList<String> mobLimits = new ArrayList<>();   // per-mob overrides, e.g. "creeper=5", "tnt=1000"
+
+    // ---- fan club ----
+    public boolean fanClubEnabled = true;
+    public boolean fanAutoDetect = true;        // guess fan-club members from TikTok's badge info
+    public ArrayList<String> fanBadgeKeywords = new ArrayList<>(List.of("fan", "subscri"));
+    public TreeSet<String> fans = new TreeSet<>();   // handles you add by hand (always works)
+    public int fanCooldownSeconds = 1;
+    public int fanCommandCooldownSeconds = 3;
+    public int fanLimitMultiplier = 3;          // fans get x this many spawns / items per message
+    public TreeSet<String> fanMobs = new TreeSet<>(List.of("wither", "warden"));  // only fans may summon these
+    public TreeSet<String> fanOnlyCommands = new TreeSet<>();  // extra !commands that only fans can use
+
     // ---- lists (names without "minecraft:") ----
     public boolean mobWhitelistMode = false;   // true = ONLY allowedMobs work
     public boolean blockWhitelistMode = false; // true = ONLY allowedBlocks work
@@ -84,6 +104,11 @@ public class Config {
         if (allowedBlocks == null) allowedBlocks = new TreeSet<>();
         if (protectedBlocks == null) protectedBlocks = new TreeSet<>();
         if (blockedItems == null) blockedItems = new TreeSet<>();
+        if (mobLimits == null) mobLimits = new ArrayList<>();
+        if (fanBadgeKeywords == null) fanBadgeKeywords = new ArrayList<>(List.of("fan", "subscri"));
+        if (fans == null) fans = new TreeSet<>();
+        if (fanMobs == null) fanMobs = new TreeSet<>();
+        if (fanOnlyCommands == null) fanOnlyCommands = new TreeSet<>();
         if (blockedCommands == null) blockedCommands = new TreeSet<>();
         if (allowedCommands == null) allowedCommands = new TreeSet<>();
         if (blockedEffects == null) blockedEffects = new TreeSet<>();

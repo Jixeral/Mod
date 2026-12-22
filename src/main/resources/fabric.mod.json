@@ -8,6 +8,7 @@
   "environment": "*",
   "entrypoints": {
     "main": ["com.example.tiktoklive.TikTokLiveMod"],
+    "client": ["com.example.tiktoklive.TikTokLiveClient"],
     "modmenu": ["com.example.tiktoklive.ModMenuIntegration"]
   },
   "depends": {

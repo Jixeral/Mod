@@ -56,8 +56,20 @@ setInterval(() => console.log('[bridge] info: events seen ' + JSON.stringify(cou
 const onChat = d => {
   const u = d.user || d;
   const text = d.comment || d.content || '';
+  // collect anything that looks like a badge so the mod can spot fan club / subscribers
+  const bl = [];
+  const addB = b => {
+    if (b === undefined || b === null) return;
+    try { bl.push((typeof b === 'string' ? b : JSON.stringify(b)).slice(0, 200)); } catch (_) {}
+  };
+  [].concat(d.userBadges || [], u.userBadges || [], u.badges || [], d.badges || []).forEach(addB);
+  ['teamMemberLevel', 'fansLevel', 'fanClubLevel', 'fansClubLevel'].forEach(k => {
+    const val = u[k] !== undefined ? u[k] : d[k];
+    if (val) bl.push(k + '=' + val);
+  });
+  const sub = !!(d.isSubscriber || u.isSubscriber);
   console.log('[bridge] chat from ' + (u.uniqueId || '?') + ': ' + text);
-  send({ type: 'chat', id: u.uniqueId, user: u.nickname || u.uniqueId, text });
+  send({ type: 'chat', id: u.uniqueId, user: u.nickname || u.uniqueId, text, sub, badges: bl.join(' | ') });
 };
 const chatNames = [lib.WebcastEvent && lib.WebcastEvent.CHAT, 'chat'].filter((v, i, a) => v && a.indexOf(v) === i);
 chatNames.forEach(n => tiktok.on(n, onChat));

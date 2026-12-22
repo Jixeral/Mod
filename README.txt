@@ -14,3 +14,11 @@ STREAMER: /tiktok commands | status | undo | clear | pause | resume | test <text
 v1.2.1: viewers can type real /commands (e.g. /give @s diamond 5, /summon creeper, /effect give @s speed 30 3).
 They run as YOU at permission level 2. Dangerous ones are blocked by default (stop, op, ban, function, reload, say, tellraw, title...).
 Edit in Mod Menu -> Slash Commands, or: /tiktok blacklist slash add <cmd> | /tiktok whitelist slash add <cmd> | /tiktok slash false
+
+v1.3.0
+ * Menu keybind: Options > Controls > Key Binds > "TikTok Live Chat" (default K, rebindable). Needs Cloth Config.
+ * Typo fixing for mobs, blocks, items, effects, !commands and /commands ("give netheire chestplat" works). /tiktok set typo 0-3
+ * Bigger limits + per-mob limits (/tiktok limit set zombie 50) + /tiktok set spawnrate
+ * Fan club: gold-star names, faster cooldowns, bigger limits, fan-only mobs (wither, warden) and !nuke !airstrike !meteors
+   !horde !apocalypse !boss !rich !blessing !curse !kaiju !elytra !godmode !creeperparty !fireworkshow !rainbow
+   /tiktok fan user add <handle>   /tiktok testfan <text>   /tiktok debug true (shows each viewer's badges)
