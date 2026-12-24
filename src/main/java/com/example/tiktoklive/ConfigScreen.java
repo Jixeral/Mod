@@ -121,7 +121,7 @@ public final class ConfigScreen {
         mp.addEntry(e.startTextDescription(Text.literal("Friends who join (Essential / LAN) are hit too. 'all' = everyone, 'streamer' = only you, "
             + "'random' = one random player. Viewers can also aim it: '!abduct Steve'. Only you (the host) can use /tiktok commands.")).build());
         mp.addEntry(e.startStrField(Text.literal("Who do events hit? (streamer / all / random)"), c.targetMode).setDefaultValue("all")
-            .setSaveConsumer(v -> { String m = v.trim().toLowerCase(Locale.ROOT); if (m.equals("streamer") || m.equals("all") || m.equals("random")) c.targetMode = m; }).build());
+            .setSaveConsumer(v -> { String mode = v.trim().toLowerCase(Locale.ROOT); if (mode.equals("streamer") || mode.equals("all") || mode.equals("random")) c.targetMode = mode; }).build());
         mp.addEntry(e.startStrField(Text.literal("Your Minecraft name (blank = the host)"), c.streamerName).setDefaultValue("")
             .setSaveConsumer(v -> c.streamerName = v.trim()).build());
         mp.addEntry(list(e, "Players chat can never affect (lowercase names)", c.excludedPlayers, v -> c.excludedPlayers = v));
