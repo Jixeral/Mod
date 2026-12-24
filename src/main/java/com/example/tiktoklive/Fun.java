@@ -66,6 +66,7 @@ final class Fun {
         put("anvil", "summon minecraft:falling_block ~ ~8 ~ {BlockState:{Name:\"minecraft:anvil\"},HurtEntities:1b,FallHurtAmount:2.0f,FallHurtMax:40,Time:1}");
         put("cobweb", "fill ~-1 ~ ~-1 ~1 ~2 ~1 minecraft:cobweb replace minecraft:air");
         put("cage", "fill ~-2 ~-1 ~-2 ~2 ~3 ~2 minecraft:glass outline");
+        put("web", "setblock ~ ~ ~ minecraft:cobweb", "setblock ~ ~1 ~ minecraft:cobweb", "setblock ~1 ~ ~ minecraft:cobweb", "setblock ~-1 ~ ~ minecraft:cobweb", "setblock ~ ~ ~1 minecraft:cobweb", "setblock ~ ~ ~-1 minecraft:cobweb");
         put("steal", "item replace entity @s weapon.mainhand with minecraft:air");
         put("blind", "effect give @s minecraft:blindness 8 0");
         put("dizzy", "effect give @s minecraft:nausea 15 0");

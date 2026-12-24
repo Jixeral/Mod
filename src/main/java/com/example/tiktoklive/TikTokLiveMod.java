@@ -125,6 +125,7 @@ public class TikTokLiveMod implements ModInitializer {
         StringBuilder sb = new StringBuilder();
         try {
             if (o.has("sub") && !o.get("sub").isJsonNull() && o.get("sub").getAsBoolean()) sb.append(" [subscriber]");
+            if (o.has("gift") && !o.get("gift").isJsonNull()) sb.append(" [gift: ").append(o.get("gift").getAsString()).append("]");
             if (o.has("badges") && !o.get("badges").isJsonNull()) {
                 String b = o.get("badges").getAsString();
                 if (!b.isEmpty()) sb.append(" [badges: ").append(b.length() > 160 ? b.substring(0, 160) : b).append("]");

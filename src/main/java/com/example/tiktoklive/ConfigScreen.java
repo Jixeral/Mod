@@ -116,6 +116,28 @@ public final class ConfigScreen {
         fc.addEntry(list(e, "Mobs only fans can summon (e.g. wither, warden)", c.fanMobs, v -> c.fanMobs = v));
         fc.addEntry(list(e, "Extra !commands only fans can use", c.fanOnlyCommands, v -> c.fanOnlyCommands = v));
 
+        // ---------------- Multiplayer ----------------
+        ConfigCategory mp = b.getOrCreateCategory(Text.literal("Multiplayer"));
+        mp.addEntry(e.startTextDescription(Text.literal("Friends who join (Essential / LAN) are hit too. 'all' = everyone, 'streamer' = only you, "
+            + "'random' = one random player. Viewers can also aim it: '!abduct Steve'. Only you (the host) can use /tiktok commands.")).build());
+        mp.addEntry(e.startStrField(Text.literal("Who do events hit? (streamer / all / random)"), c.targetMode).setDefaultValue("all")
+            .setSaveConsumer(v -> { String m = v.trim().toLowerCase(Locale.ROOT); if (m.equals("streamer") || m.equals("all") || m.equals("random")) c.targetMode = m; }).build());
+        mp.addEntry(e.startStrField(Text.literal("Your Minecraft name (blank = the host)"), c.streamerName).setDefaultValue("")
+            .setSaveConsumer(v -> c.streamerName = v.trim()).build());
+        mp.addEntry(list(e, "Players chat can never affect (lowercase names)", c.excludedPlayers, v -> c.excludedPlayers = v));
+
+        // ---------------- Heart Me ----------------
+        ConfigCategory ht = b.getOrCreateCategory(Text.literal("Heart Me"));
+        ht.addEntry(e.startTextDescription(Text.literal("Viewers who send the Heart Me gift unlock these !commands: " + String.join(", ", Heart.CMDS.keySet()))).build());
+        ht.addEntry(e.startTextDescription(Text.literal("To switch one off, add its name to 'DISABLED !commands' in the !Commands & Items tab.")).build());
+        ht.addEntry(bool(e, "Heart Me perks ON", c.heartEnabled, true, v -> c.heartEnabled = v));
+        ht.addEntry(bool(e, "Require a Heart Me gift (off = everyone can use them)", c.heartRequireGift, true, v -> c.heartRequireGift = v));
+        ht.addEntry(bool(e, "Fan club members can use them without gifts", c.fansUseHeartCommands, true, v -> c.fansUseHeartCommands = v));
+        ht.addEntry(bool(e, "Safe mode (slow-falling / resistance on risky events)", c.heartSafeMode, true, v -> c.heartSafeMode = v));
+        ht.addEntry(num(e, "Special uses per Heart Me gift", c.heartUsesPerGift, 5, 1, 10000, v -> c.heartUsesPerGift = v));
+        ht.addEntry(num(e, "Special command cooldown per viewer (sec)", c.heartCooldownSeconds, 5, 0, 3600, v -> c.heartCooldownSeconds = v));
+        ht.addEntry(strList(e, "Gift names that count as Heart Me", c.heartGiftNames, v -> c.heartGiftNames = v));
+
         // ---------------- Viewers ----------------
         ConfigCategory vw = b.getOrCreateCategory(Text.literal("Viewers"));
         vw.addEntry(list(e, "Banned viewers (TikTok @handles, lowercase)", c.bannedUsers, v -> c.bannedUsers = v));

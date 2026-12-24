@@ -7,9 +7,12 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
+import net.minecraft.entity.Entity;
 import net.minecraft.server.command.ServerCommandSource;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.function.BiConsumer;
@@ -28,9 +31,18 @@ public final class Commands {
         return i >= 0 ? s.substring(i + 1) : s;
     }
 
+    /** Only the host (first player) or a level-4 admin can use /tiktok. A friend who joins can't. */
+    static boolean allowed(ServerCommandSource s) {
+        if (s.hasPermissionLevel(4)) return true;
+        Entity en = s.getEntity();
+        if (!(en instanceof ServerPlayerEntity pl)) return en == null;      // console
+        List<ServerPlayerEntity> all = s.getServer().getPlayerManager().getPlayerList();
+        return !all.isEmpty() && all.get(0) == pl;
+    }
+
     static void register(CommandDispatcher<ServerCommandSource> d) {
         LiteralArgumentBuilder<ServerCommandSource> root = literal("tiktok")
-            .requires(s -> s.hasPermissionLevel(2) || s.getServer().isSingleplayer());
+            .requires(Commands::allowed);
 
         root.then(literal("connect").then(argument("username", StringArgumentType.word()).executes(c -> {
             TikTokLiveMod.connect(StringArgumentType.getString(c, "username").replace("@", "").toLowerCase(Locale.ROOT));
@@ -178,6 +190,7 @@ public final class Commands {
         root.then(literal("commands").executes(c -> {
             reply(c, "Viewer commands: !" + String.join(" !", Fun.BUILTIN.keySet()) + " !give <item> [n]");
             reply(c, "Fan club only: !" + String.join(" !", Fun.FAN.keySet()));
+            reply(c, "Heart Me specials: !" + String.join(" !", Heart.CMDS.keySet()) + "  (!credits shows uses left)");
             reply(c, "Also: <mob>, <block>, 400 tnt, give <item>, splash <effect> [level], linger <effect>, /minecraft commands");
             return 1;
         }));
@@ -205,7 +218,71 @@ public final class Commands {
                 + cfg.maxEventsPerMinute + "/min");
             reply(c, "Fan club: " + cfg.fanClubEnabled + " (auto " + cfg.fanAutoDetect + ", x" + cfg.fanLimitMultiplier + " limits, "
                 + cfg.fans.size() + " added by hand) | Sign key set: " + !cfg.signApiKey.isEmpty());
+            reply(c, "Events hit: " + cfg.targetMode + " (" + c.getSource().getServer().getPlayerManager().getPlayerList().size() + " online) | Heart Me: " + cfg.heartEnabled
+                + " (needs gift: " + cfg.heartRequireGift + ", safe mode: " + cfg.heartSafeMode + ")");
             reply(c, "Bridge linked to mod: " + (TikTokLiveMod.links > 0) + " | Real chat messages received: " + TikTokLiveMod.received);
+            return 1;
+        }));
+
+        // ---- multiplayer + Heart Me ----
+        root.then(toggle("heartenabled", (cfg, v) -> cfg.heartEnabled = v));
+        root.then(toggle("heartrequire", (cfg, v) -> cfg.heartRequireGift = v));
+        root.then(toggle("fansheart", (cfg, v) -> cfg.fansUseHeartCommands = v));
+        root.then(toggle("heartsafe", (cfg, v) -> cfg.heartSafeMode = v));
+        root.then(literal("set")
+            .then(setInt("heartuses", 1, 10000, (cfg, v) -> cfg.heartUsesPerGift = v))
+            .then(setInt("heartcooldown", 0, 3600, (cfg, v) -> cfg.heartCooldownSeconds = v)));
+        root.then(literal("target").then(argument("mode", StringArgumentType.word()).executes(c -> {
+            String m = StringArgumentType.getString(c, "mode").toLowerCase(Locale.ROOT);
+            if (!m.equals("streamer") && !m.equals("all") && !m.equals("random")) { reply(c, "Use: streamer, all or random"); return 0; }
+            Config.get().targetMode = m;
+            Config.save();
+            reply(c, "[TikTok] Events now hit: " + m);
+            return 1;
+        })));
+        root.then(literal("streamer").then(argument("name", StringArgumentType.word()).executes(c -> {
+            Config.get().streamerName = StringArgumentType.getString(c, "name");
+            Config.save();
+            reply(c, "[TikTok] Streamer is now " + Config.get().streamerName);
+            return 1;
+        })));
+        root.then(literal("exclude").then(listEdit(() -> Config.get().excludedPlayers, true)).then(listEdit(() -> Config.get().excludedPlayers, false)));
+        root.then(literal("heart")
+            .then(literal("add").then(argument("user", StringArgumentType.word()).then(argument("uses", IntegerArgumentType.integer(1, 100000)).executes(c -> {
+                String u = norm(StringArgumentType.getString(c, "user"));
+                Config.get().heartCredits.merge(u, IntegerArgumentType.getInteger(c, "uses"), Integer::sum);
+                Config.save();
+                reply(c, "[TikTok] " + u + " now has " + Config.get().heartCredits.get(u) + " special uses");
+                return 1;
+            }))))
+            .then(literal("clear").then(argument("user", StringArgumentType.word()).executes(c -> {
+                Config.get().heartCredits.remove(norm(StringArgumentType.getString(c, "user")));
+                Config.save();
+                reply(c, "[TikTok] Cleared.");
+                return 1;
+            })))
+            .then(literal("list").executes(c -> { reply(c, "Special uses left: " + Config.get().heartCredits); return 1; })));
+        root.then(literal("testgift").then(argument("gift", StringArgumentType.greedyString()).executes(c -> {
+            JsonObject o = new JsonObject();
+            o.addProperty("type", "gift");
+            o.addProperty("id", "testgifter");
+            o.addProperty("user", "TestGifter");
+            o.addProperty("gift", StringArgumentType.getString(c, "gift"));
+            o.addProperty("count", 1);
+            TikTokLiveMod.QUEUE.add(o);
+            reply(c, "[TikTok] Sent fake gift. Then try: /tiktok test !abduct   (as TestViewer) - or /tiktok testfan");
+            return 1;
+        })));
+        root.then(literal("reset").executes(c -> {   // undo size / gravity / effects if something got stuck
+            var server = c.getSource().getServer();
+            for (ServerPlayerEntity pl : server.getPlayerManager().getPlayerList()) {
+                ServerCommandSource src = pl.getCommandSource().withLevel(4).withSilent();
+                for (String cmd : new String[]{"attribute @s minecraft:generic.scale base set 1", "attribute @s minecraft:generic.gravity base set 0.08",
+                    "effect clear @s", "kill @e[type=minecraft:armor_stand,tag=tt_ufo]", "kill @e[type=minecraft:marker,tag=tt_room]"}) {
+                    server.getCommandManager().executeWithPrefix(src, cmd);
+                }
+            }
+            reply(c, "[TikTok] Reset everyone's size, gravity and effects.");
             return 1;
         }));
 

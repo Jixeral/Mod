@@ -15,6 +15,7 @@ import net.minecraft.entity.TntEntity;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.command.CommandOutput;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -40,6 +41,13 @@ public final class Handler {
     private static final Deque<Job> JOBS = new ArrayDeque<>();
     private static final Deque<Runnable> TASKS = new ArrayDeque<>();
     private static int pendingMobs = 0, pendingTnt = 0;
+    private static boolean REPEAT = false, ACTED = false, PAID = false;     // multi-target bookkeeping
+    private static final Set<String> RECENT_CHUNKS = new HashSet<>();
+    private static final Set<String> NO_RANDOM = Set.of("ender_dragon", "wither", "giant");
+    private record Timed(long due, long seq, Runnable r) {}
+    private static final PriorityQueue<Timed> TIMED = new PriorityQueue<>(Comparator.comparingLong(Timed::due).thenComparingLong(Timed::seq));
+    private static long tickNo = 0, seqNo = 0;
+    private static void later(int ticks, Runnable r) { TIMED.add(new Timed(tickNo + ticks, seqNo++, r)); }
 
     private static final Pattern COUNT_LEAD = Pattern.compile("^x?(\\d{1,5}) (.+)$");
     private static final Pattern COUNT_TRAIL = Pattern.compile("^(.+) x?(\\d{1,5})$");
@@ -95,6 +103,11 @@ public final class Handler {
 
     // ------------------------------------------------------------------ per tick
     static void tick(MinecraftServer s) {
+        tickNo++;
+        while (!TIMED.isEmpty() && TIMED.peek().due() <= tickNo) {
+            Timed t = TIMED.poll();
+            try { t.r().run(); } catch (Exception ex) { ex.printStackTrace(); }
+        }
         int budget = Math.max(1, Math.min(1000, Config.get().spawnsPerTick));
         Runnable r;
         while (budget-- > 0 && (r = TASKS.pollFirst()) != null) {
@@ -110,12 +123,11 @@ public final class Handler {
 
     // ------------------------------------------------------------------ chat entry
     static void handle(MinecraftServer server, JsonObject e) {
-        if (!"chat".equals(str(e, "type"))) return;
+        String type = str(e, "type");
+        if (!type.equals("chat") && !type.equals("gift")) return;
         Config c = Config.get();
         if (!c.enabled) return;
-        List<ServerPlayerEntity> players = server.getPlayerManager().getPlayerList();
-        if (players.isEmpty()) return;
-        ServerPlayerEntity p = players.get(0); // the streamer
+        if (server.getPlayerManager().getPlayerList().isEmpty()) return;
 
         String id = str(e, "id").toLowerCase(Locale.ROOT).replace("@", "");
         String nick = str(e, "user");
@@ -123,12 +135,36 @@ public final class Handler {
         if (id.isEmpty()) id = nick.toLowerCase(Locale.ROOT);
         if (id.isEmpty() || c.bannedUsers.contains(id)) return;
         Viewer v = new Viewer(id, nick, isFan(c, id, e));
+        init();
+
+        if (type.equals("gift")) { gift(server, v, e); return; }
 
         String orig = str(e, "text").trim();
         String raw = orig.toLowerCase(Locale.ROOT);
         if (raw.isEmpty() || raw.length() > 200) return;
-        init();
 
+        // "!abduct Steve" aims it at one player
+        String forced = null;
+        if (raw.startsWith("!")) {
+            String[] pp = raw.substring(1).trim().split("\\s+");
+            if (pp.length > 1 && !pp[0].equals("give")) forced = pp[1];
+        }
+        List<ServerPlayerEntity> ps = targets(server, c, forced);
+        if (ps.isEmpty()) return;
+        try {
+            ACTED = false; PAID = false;
+            boolean first = true;
+            for (ServerPlayerEntity p : ps) {
+                REPEAT = !first;
+                dispatch(server, p, v, orig, raw);
+                if (first && !ACTED) break;     // nothing happened (cooldown, unknown word...) so don't repeat for the others
+                first = false;
+            }
+        } finally { REPEAT = false; RECENT_CHUNKS.clear(); }
+    }
+
+    private static void dispatch(MinecraftServer server, ServerPlayerEntity p, Viewer v, String orig, String raw) {
+        Config c = Config.get();
         if (raw.startsWith("/")) {
             if (c.allowRawCommands) rawCommand(server, p, v, orig.substring(1).trim());
             return;
@@ -156,6 +192,78 @@ public final class Handler {
         if (rest != null && tryAction(server, p, v, rest.replace(' ', '_'), Math.max(1, n), true)) return;
 
         tryAction(server, p, v, text.replace(' ', '_'), 1, true);                // last: typo-tolerant
+    }
+
+    // ------------------------------------------------------------------ multiplayer targets
+    private static ServerPlayerEntity streamerOf(MinecraftServer s, Config c) {
+        List<ServerPlayerEntity> all = s.getPlayerManager().getPlayerList();
+        if (!c.streamerName.isBlank()) {
+            for (ServerPlayerEntity pl : all) if (pl.getGameProfile().getName().equalsIgnoreCase(c.streamerName.trim())) return pl;
+        }
+        return all.isEmpty() ? null : all.get(0);   // the host joins first
+    }
+
+    static List<ServerPlayerEntity> targets(MinecraftServer s, Config c, String forced) {
+        List<ServerPlayerEntity> all = new ArrayList<>(s.getPlayerManager().getPlayerList());
+        if (all.isEmpty()) return all;
+        if (forced != null) {
+            for (ServerPlayerEntity pl : all) if (pl.getGameProfile().getName().equalsIgnoreCase(forced)) return new ArrayList<>(List.of(pl));
+        }
+        ServerPlayerEntity st = streamerOf(s, c);
+        all.removeIf(pl -> c.excludedPlayers.contains(pl.getGameProfile().getName().toLowerCase(Locale.ROOT)));
+        String mode = c.targetMode.toLowerCase(Locale.ROOT);
+        if (mode.equals("all")) return all;
+        if (mode.equals("random")) return all.isEmpty() ? all : new ArrayList<>(List.of(all.get(RNG.nextInt(all.size()))));
+        return st == null ? new ArrayList<>() : new ArrayList<>(List.of(st));
+    }
+
+    // ------------------------------------------------------------------ gifts (Heart Me)
+    private static void gift(MinecraftServer s, Viewer v, JsonObject e) {
+        Config c = Config.get();
+        if (!c.heartEnabled) return;
+        String g = str(e, "gift").toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9 ]", "").trim();
+        boolean heart = false;
+        for (String n : c.heartGiftNames) if (g.equals(n.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9 ]", "").trim())) heart = true;
+        if (!heart) return;
+        int count = 1;
+        try { count = Math.max(1, Math.min(1000, e.get("count").getAsInt())); } catch (Exception ignored) {}
+        int add = count * Math.max(1, c.heartUsesPerGift);
+        c.heartCredits.merge(v.id(), add, Integer::sum);
+        Config.save();
+        Text msg = Text.literal("\u2665 " + v.nick()).formatted(Formatting.LIGHT_PURPLE, Formatting.BOLD)
+            .append(Text.literal(" sent Heart Me" + (count > 1 ? " x" + count : "") + "! +" + add
+                + " special commands unlocked (try !abduct !kidnap !mini !yeet !web ... or !help)").formatted(Formatting.WHITE));
+        s.getPlayerManager().broadcast(msg, false);
+        for (ServerPlayerEntity p : targets(s, c, null)) {
+            p.sendMessage(msg, true);
+            if (Heart.CMDS.containsKey("love")) playHeart(s, p, "love");
+        }
+    }
+
+    private static String randomMobId() {
+        Config c = Config.get();
+        List<String> ok = new ArrayList<>();
+        for (Map.Entry<String, Identifier> en : MOBS.entrySet()) {
+            EntityType<?> t = Registries.ENTITY_TYPE.get(en.getValue());
+            if (t.isSummonable() && t.getSpawnGroup() != SpawnGroup.MISC && c.mobAllowed(en.getKey()) && !NO_RANDOM.contains(en.getKey())
+                && (c.allowHostile || t.getSpawnGroup() != SpawnGroup.MONSTER)) ok.add(en.getValue().toString());
+        }
+        return ok.isEmpty() ? "minecraft:pig" : ok.get(RNG.nextInt(ok.size()));
+    }
+
+    /** Builds a Heart Me event for this player and schedules its timed steps. Steps re-find the player by UUID (survives death). */
+    private static void playHeart(MinecraftServer s, ServerPlayerEntity p, String name) {
+        UUID u = p.getUuid();
+        long hi = u.getMostSignificantBits(), lo = u.getLeastSignificantBits();
+        Heart.Ctx ctx = new Heart.Ctx(p.getGameProfile().getName(), new int[]{(int) (hi >> 32), (int) hi, (int) (lo >> 32), (int) lo},
+            p.getX(), p.getY(), p.getZ(), p.getServerWorld().getRegistryKey().getValue().toString(), RNG, Handler::randomMobId);
+        for (Heart.Step st : Heart.build(name, ctx, Config.get().heartSafeMode)) {
+            if (st.delay() <= 0) run(s, p, st.cmd());
+            else later(st.delay(), () -> {
+                ServerPlayerEntity pp = s.getPlayerManager().getPlayer(u);
+                if (pp != null) run(s, pp, st.cmd());
+            });
+        }
     }
 
     // ------------------------------------------------------------------ fan club
@@ -358,6 +466,9 @@ public final class Handler {
         all.addAll(customTriggers(c));
         all.add("give");
         all.add("help");
+        all.add("credits");
+        all.add("specials");
+        all.addAll(Heart.CMDS.keySet());
         if (all.contains(name)) return name;
         if (c.typoTolerance <= 0) return null;
         Fuzzy.Match m = Fuzzy.best(name, all, c.typoTolerance);
@@ -373,17 +484,53 @@ public final class Handler {
         if (name == null || c.disabledCommands.contains(name)) return;
 
         if (name.equals("help")) {
-            if (!ready(c, "help", 15)) return;
+            if (REPEAT || !ready(c, "help", 15)) return;
             List<String> names = new ArrayList<>(Fun.BUILTIN.keySet());
             names.removeAll(c.disabledCommands);
             s.getPlayerManager().broadcast(Text.literal("Commands: !" + String.join(" !", names)
-                + " !give <item> | splash <effect> | <mob> | <block> | 400 tnt | \u2605 fan club: !" + String.join(" !", Fun.FAN.keySet()))
-                .formatted(Formatting.GRAY), false);
+                + " !give <item> | splash <effect> | <mob> | <block> | 400 tnt | \u2605 fan club: !" + String.join(" !", Fun.FAN.keySet())
+                + " | \u2665 Heart Me: !" + String.join(" !", Heart.CMDS.keySet()) + " | !credits").formatted(Formatting.GRAY), false);
+            return;
+        }
+        if (name.equals("credits") || name.equals("specials")) {
+            if (REPEAT) return;
+            int n = c.heartCredits.getOrDefault(v.id(), 0);
+            s.getPlayerManager().broadcast(Text.literal(v.nick() + " has " + n + " special \u2665 uses left. Send Heart Me for " + c.heartUsesPerGift + " more!")
+                .formatted(Formatting.LIGHT_PURPLE), false);
             return;
         }
         if (name.equals("give")) {
             if (parts.length > 1) giveFromWords(s, p, v, new ArrayList<>(Arrays.asList(parts).subList(1, parts.length)));
             return;
+        }
+
+        // ---- Heart Me special events ----
+        if (c.heartEnabled && Heart.CMDS.containsKey(name)) {
+            boolean free = !c.heartRequireGift || (v.fan() && c.fansUseHeartCommands);
+            int credits = c.heartCredits.getOrDefault(v.id(), 0);
+            boolean can = free || credits > 0 || (REPEAT && PAID);
+            if (can) {
+                if (!ready(c, "cmd:" + v.id(), c.heartCooldownSeconds)) return;
+                int left = credits;
+                if (!REPEAT && !free) {
+                    left = credits - 1;
+                    if (left <= 0) c.heartCredits.remove(v.id()); else c.heartCredits.put(v.id(), left);
+                    PAID = true;
+                    Config.save();
+                }
+                playHeart(s, p, name);
+                announce(s, p, v, "used \u2665 !" + name + (free ? "" : " (" + left + " left)"));
+                return;
+            }
+            String free1 = custom(c, name) != null ? "x" : null;
+            if (free1 == null && Fun.BUILTIN.get(name) == null) {      // no free version exists
+                if (!REPEAT && ready(c, "tease:" + v.id(), 30)) {
+                    s.getPlayerManager().broadcast(Text.literal(v.nick() + " tried !" + name + " - send a Heart Me gift to unlock it! \u2665")
+                        .formatted(Formatting.GRAY), false);
+                }
+                return;
+            }
+            // otherwise fall through to the free version below
         }
 
         String[] cmds = custom(c, name);
@@ -393,7 +540,7 @@ public final class Handler {
 
         boolean fanOnly = Fun.FAN.containsKey(name) || c.fanOnlyCommands.contains(name);
         if (fanOnly && !v.fan()) {
-            if (ready(c, "tease:" + v.id(), 30)) {
+            if (!REPEAT && ready(c, "tease:" + v.id(), 30)) {
                 s.getPlayerManager().broadcast(Text.literal(v.nick() + " tried !" + name + " - fan club only! \u2605").formatted(Formatting.GRAY), false);
             }
             return;
@@ -419,9 +566,10 @@ public final class Handler {
         return null;
     }
 
-    /** Runs a vanilla command as the streamer at their position. Only built-in or streamer-defined text gets here. */
+    /** Runs a vanilla command as this player at their position. Only built-in or streamer-defined text gets here. */
     private static void run(MinecraftServer s, ServerPlayerEntity p, String cmd) {
         ServerCommandSource src = p.getCommandSource().withLevel(4).withSilent();
+        if (!Config.get().debug) src = src.withOutput(CommandOutput.DUMMY);   // no red error spam in chat
         s.getCommandManager().executeWithPrefix(src, cmd);
     }
 
@@ -547,6 +695,7 @@ public final class Handler {
 
     // ------------------------------------------------------------------ chunk changes
     private static boolean startChunk(ServerPlayerEntity p, Block block) {
+        if (!RECENT_CHUNKS.add(p.getServerWorld().getRegistryKey().getValue() + "/" + new ChunkPos(p.getBlockPos()))) return true;
         if (JOBS.size() >= 3) return false;
         ChunkJob job = new ChunkJob(p, block, Config.get());
         UNDO.addFirst(new Change(job.w.getRegistryKey(), job.old));
@@ -643,6 +792,7 @@ public final class Handler {
 
     // ------------------------------------------------------------------ helpers
     private static boolean ready(Config c, String key, int cooldownSeconds) {
+        if (REPEAT) return true;
         long now = System.currentTimeMillis();
         Long last = LAST.get(key);
         if (last != null && now - last < cooldownSeconds * 1000L) return false;
@@ -660,7 +810,7 @@ public final class Handler {
             ? Text.literal("\u2605 " + v.nick()).formatted(Formatting.GOLD, Formatting.BOLD)
             : Text.literal(v.nick()).formatted(Formatting.YELLOW, Formatting.BOLD);
         Text msg = name.copy().append(Text.literal(" " + what).formatted(Formatting.WHITE));
-        s.getPlayerManager().broadcast(msg, false);
+        if (!REPEAT) { s.getPlayerManager().broadcast(msg, false); ACTED = true; }
         p.sendMessage(msg, true);
     }
 

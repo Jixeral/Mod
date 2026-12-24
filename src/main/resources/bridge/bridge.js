@@ -74,6 +74,28 @@ const onChat = d => {
 const chatNames = [lib.WebcastEvent && lib.WebcastEvent.CHAT, 'chat'].filter((v, i, a) => v && a.indexOf(v) === i);
 chatNames.forEach(n => tiktok.on(n, onChat));
 console.log('[bridge] info: listening for chat events named ' + JSON.stringify(chatNames));
+// --- gifts (Heart Me etc). Streak gifts fire many times, so we send once when the streak ends ---
+const streaks = new Map();
+function sendGift(d, count) {
+  const u = d.user || d;
+  const name = d.giftName || (d.giftDetails && d.giftDetails.giftName) || (d.gift && d.gift.name) || '';
+  console.log('[bridge] gift from ' + (u.uniqueId || '?') + ': ' + name + ' x' + count);
+  send({ type: 'gift', id: u.uniqueId, user: u.nickname || u.uniqueId, gift: name, count,
+         diamonds: d.diamondCount || (d.giftDetails && d.giftDetails.diamondCount) || 0, sub: !!(d.isSubscriber || u.isSubscriber), badges: '' });
+}
+const onGift = d => {
+  const u = d.user || d;
+  const gt = d.giftType !== undefined ? d.giftType : (d.giftDetails && d.giftDetails.giftType);
+  const count = d.repeatCount || d.comboCount || 1;
+  if (gt !== 1) { sendGift(d, count); return; }                   // normal gift: once
+  const key = (u.uniqueId || '?') + '|' + (d.giftId || d.giftName || '');
+  const old = streaks.get(key); if (old) clearTimeout(old.t);
+  if (d.repeatEnd) { streaks.delete(key); sendGift(d, count); return; }
+  streaks.set(key, { t: setTimeout(() => { streaks.delete(key); sendGift(d, count); }, 2500) });   // fallback if no end flag arrives
+};
+const giftNames = [lib.WebcastEvent && lib.WebcastEvent.GIFT, 'gift'].filter((v, i, a) => v && a.indexOf(v) === i);
+giftNames.forEach(n => tiktok.on(n, onGift));
+
 tiktok.on('error', e => console.log('[bridge] failed: ' + short(e)));
 tiktok.on('disconnected', () => setTimeout(start, 5000));
 start();

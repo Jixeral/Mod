@@ -22,3 +22,14 @@ v1.3.0
  * Fan club: gold-star names, faster cooldowns, bigger limits, fan-only mobs (wither, warden) and !nuke !airstrike !meteors
    !horde !apocalypse !boss !rich !blessing !curse !kaiju !elytra !godmode !creeperparty !fireworkshow !rainbow
    /tiktok fan user add <handle>   /tiktok testfan <text>   /tiktok debug true (shows each viewer's badges)
+
+v1.4.0
+ * Multiplayer: friends joining via Essential/LAN are hit too (/tiktok target all|streamer|random). Only the host can use /tiktok.
+   "!abduct Steve" aims a command at one player. The mod only needs to be installed on the HOST.
+ * Heart Me gift: each gift unlocks special !commands (/tiktok heart add <handle> <uses>, /tiktok testgift Heart Me).
+   !credits shows uses left. Fan club members can use them free. Safe mode adds slow-falling/resistance.
+   Specials: abduct kidnap mini giant baby yeet freeze spin invert blind levitate explode jail launch swap clone invisible
+   slippery slow fast gravity ragdoll chicken pig noob naked thief drop burp scream honk vomit disco head drunk potato
+   creeper raid zombie warden lightning lava flood meteor anvil earthquake swarm fire void tnt randommob mobparty
+   web bounce jockey catrain ghost treasure love
+ * /tiktok reset fixes size/gravity/effects if something gets stuck.

@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.TreeMap;
 import java.util.TreeSet;
 
 /** Saved to config/tiktoklive/config.json. Edit via Mod Menu, /tiktok commands, or by hand (then /tiktok reload). */
@@ -44,6 +45,21 @@ public class Config {
     public int maxEffectLevel = 5;
 
     public String signApiKey = "";
+
+    // ---- multiplayer (friend joins via Essential / LAN) ----
+    public String targetMode = "all";           // "streamer" = only you, "all" = everyone in the world, "random" = one random player
+    public String streamerName = "";            // your Minecraft name (blank = the first player, i.e. the host)
+    public TreeSet<String> excludedPlayers = new TreeSet<>();   // lowercase names that chat never affects
+
+    // ---- Heart Me gifts ----
+    public boolean heartEnabled = true;
+    public boolean heartRequireGift = true;     // false = everyone can use the special !commands
+    public boolean fansUseHeartCommands = true; // fan club members don't need gifts
+    public boolean heartSafeMode = true;        // adds slow-falling / resistance etc. to risky events
+    public int heartUsesPerGift = 5;            // special commands unlocked per Heart Me
+    public int heartCooldownSeconds = 5;
+    public ArrayList<String> heartGiftNames = new ArrayList<>(List.of("heart me"));
+    public TreeMap<String, Integer> heartCredits = new TreeMap<>();   // viewer handle -> uses left
 
     // ---- auto-correct ----
     public int typoTolerance = 2;               // 0 = off, 1 = strict, 2 = normal, 3 = loose
@@ -104,6 +120,11 @@ public class Config {
         if (allowedBlocks == null) allowedBlocks = new TreeSet<>();
         if (protectedBlocks == null) protectedBlocks = new TreeSet<>();
         if (blockedItems == null) blockedItems = new TreeSet<>();
+        if (excludedPlayers == null) excludedPlayers = new TreeSet<>();
+        if (heartCredits == null) heartCredits = new TreeMap<>();
+        if (heartGiftNames == null) heartGiftNames = new ArrayList<>(List.of("heart me"));
+        if (targetMode == null) targetMode = "all";
+        if (streamerName == null) streamerName = "";
         if (mobLimits == null) mobLimits = new ArrayList<>();
         if (fanBadgeKeywords == null) fanBadgeKeywords = new ArrayList<>(List.of("fan", "subscri"));
         if (fans == null) fans = new TreeSet<>();
